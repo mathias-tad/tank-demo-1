@@ -1,0 +1,46 @@
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+:root {
+  /* Sky Precision — #0ea5e9 */
+  --accent: #0ea5e9;
+  --accent-dark: #0284c7;
+  --accent-light: #e0f2fe;
+  --accent-xlight: #f0f9ff;
+  --bg: #eef2f7;
+  --surface: #ffffff;
+  --surface-2: #f7f9fc;
+  --border: #d9e2ec;
+  --t1: #0d1f2d;
+  --t2: #3d5165;
+  --t3: #6b7c8d;
+  --ok: #16a34a;
+  --ok-bg: #f0fdf4;
+  --warn: #b45309;
+  --warn-bg: #fffbeb;
+  --danger: #dc2626;
+  --danger-bg: #fef2f2;
+  --r: 9px;
+  --r-sm: 5px;
+  --r-lg: 14px;
+  --nav-bg: #162032;
+  --nav-border: #223047;
+  --nav-text: #94a3b8;
+  --nav-active: #38bdf8;
+  --nav-active-bg: rgba(56, 189, 248, 0.1);
+  --node-border: rgba(56, 189, 248, 0.35);
+  --node-level: #38bdf8;
+  --map-bg: #0d1520;
+  --font: 'Inter', system-ui, sans-serif;
+  --mono: 'JetBrains Mono', Consolas, monospace;
+}
+
+html, body {
+  background: var(--bg);
+  color: var(--t1);
+  font-family: var(--font);
+  -webkit-font-smoothing: antialiased;
+  line-height: 1.55;
+}
+#root { min-height: 100vh; }
