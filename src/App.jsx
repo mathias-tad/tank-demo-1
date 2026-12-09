@@ -9,6 +9,7 @@ import AlarmHistory from './components/AlarmHistory'
 import PumpCharts from './components/PumpCharts'
 import EventsLog from './components/EventsLog'
 import UserManagement from './components/UserManagement'
+import TanksView from './components/TanksView'
 import './App.css'
 
 const NOW_STR = 'Nov 29, 2026 · 10:14 AM'
@@ -30,7 +31,6 @@ export default function App() {
   const [activeView, setActiveView] = useState('map')
   const [selectedTank, setSelectedTank] = useState(null)
   const [configOpen, setConfigOpen] = useState(false)
-  const [cameraOpen, setCameraOpen] = useState(false)
   const [lastRefresh, setLastRefresh] = useState(NOW_STR)
   const [configVals, setConfigVals] = useState({})
   const [modalClosing, setModalClosing] = useState(false)
@@ -74,7 +74,6 @@ export default function App() {
     setSelectedTank(tank)
     setModalClosing(false)
     setConfigOpen(false)
-    setCameraOpen(false)
     setConfigVals(DEFAULT_CONFIG(tank))
     const click = lastClickRef.current
     if (click) {
@@ -85,7 +84,6 @@ export default function App() {
   const closeTank = useCallback(() => {
     setModalClosing(true)
     setConfigOpen(false)
-    setCameraOpen(false)
     setTimeout(() => {
       setSelectedTank(null)
       setModalClosing(false)
@@ -104,6 +102,7 @@ export default function App() {
       const btn = e.target.closest('.nav-btn')
       if (!btn) return
       if (btn.textContent.trim() === 'Users') setActiveView('users')
+      if (btn.textContent.trim() === 'Tanks') setActiveView('tanks')
     }
     document.addEventListener('click', handleNavClick, true)
     return () => document.removeEventListener('click', handleNavClick, true)
@@ -137,7 +136,10 @@ export default function App() {
 
   return (
     <>
-      <ScadaMap onSelectTank={openTank} lastRefresh={lastRefresh} onRefresh={handleRefresh} />
+      {activeView === 'tanks'
+        ? <TanksView onSelectTank={openTank} onNavigate={setActiveView} />
+        : <ScadaMap onSelectTank={openTank} lastRefresh={lastRefresh} onRefresh={handleRefresh} />
+      }
 
       {(selectedTank || modalClosing) && (
         <div
@@ -154,10 +156,12 @@ export default function App() {
             {/* Header */}
             <div className="modal-header">
               <div className="mh-left">
-                <h1 className="tank-name">{selectedTank.name} Storage Tank</h1>
+                <h1 className="tank-name">{selectedTank.name}</h1>
+                <p className="tank-last-update">🕐 Last Update: {lastRefresh}</p>
                 <p className="tank-specs">
-                  <strong>Capacity:</strong> {selectedTank.height} ft · {selectedTank.gallons?.toLocaleString()} gal&nbsp;&nbsp;
-                  <strong>Level:</strong> {selectedTank.level} ft ({Math.round((selectedTank.level / selectedTank.height) * 100)}%)
+                  <strong>Level:</strong> {selectedTank.level} ft &nbsp;·&nbsp;
+                  <strong>Height:</strong> {selectedTank.height} ft &nbsp;·&nbsp;
+                  <strong>Battery:</strong> {selectedTank.voltage} V
                 </p>
               </div>
               <div className="mh-right">
@@ -176,60 +180,81 @@ export default function App() {
                   <button ref={configBtnRef} type="button" className={`icon-btn${configOpen ? ' icon-btn-active' : ''}`} title="Configuration" onClick={() => setConfigOpen(o => !o)}>⚙</button>
                   {configOpen && (
                     <div className="config-dropdown">
-                      <div className="config-panel-header">
-                        <span className="config-panel-title">Tank Configuration — {selectedTank.name}</span>
-                        <button type="button" className="close-x" style={{fontSize:16}} onClick={() => setConfigOpen(false)}>×</button>
+                      <div className="cfg-blue-header">
+                        <span className="config-panel-title">{selectedTank.name} Configuration</span>
+                        <button type="button" className="close-x cfg-close-btn" onClick={() => setConfigOpen(false)}>×</button>
                       </div>
-                      <div className="config-grid">
-                        <div className="cfg-col">
-                          <div className="cfg-col-title">Fill Setpoints</div>
-                          {cfgField('startFill', 'Start Fill Level (ft)')}
-                          {cfgField('stopFill', 'Stop Fill Level (ft)')}
-                          {cfgField('offset', 'Sensor Offset (ft)', 'number')}
+                      <div className="cfg-scroll-body">
+                        <div className="cfg-section-card">
+                          <div className="cfg-section-label">Tank Configuration</div>
+                          <div className="cfg-two-col">
+                            <div className="cfg-unit-group">
+                              <div className="cfg-field-label">▶ Start pumps at:</div>
+                              <div className="cfg-unit-row">
+                                <input className="cfg-input cfg-input-sm" type="number" value={configVals.startFill ?? ''} onChange={e => setConfigVals(v => ({...v, startFill: e.target.value}))} />
+                                <span className="cfg-unit-tag">Feet</span>
+                              </div>
+                            </div>
+                            <div className="cfg-unit-group">
+                              <div className="cfg-field-label">■ Stop pumps at:</div>
+                              <div className="cfg-unit-row">
+                                <input className="cfg-input cfg-input-sm" type="number" value={configVals.stopFill ?? ''} onChange={e => setConfigVals(v => ({...v, stopFill: e.target.value}))} />
+                                <span className="cfg-unit-tag">Feet</span>
+                              </div>
+                            </div>
+                          </div>
                         </div>
-                        <div className="cfg-col">
-                          <div className="cfg-col-title">Alarm Thresholds</div>
-                          {cfgField('highAlarm', 'High Level Alarm (ft)')}
-                          {cfgField('lowAlarm', 'Low Level Alarm (ft)')}
-                          {cfgField('timeout', 'Comm Timeout (min)')}
+                        <div className="cfg-section-card">
+                          <div className="cfg-section-label">Alarm Configuration</div>
+                          {[
+                            {key:'highAlarm', label:'▲ High alarm:', unit:'Feet',    rid:'cfg1-high'},
+                            {key:'lowAlarm',  label:'▼ Low alarm:',  unit:'Feet',    rid:'cfg1-low'},
+                            {key:'timeout',   label:'⏱ Comms timeout:', unit:'Seconds', rid:'cfg1-to'},
+                          ].map(a => (
+                            <div key={a.key} className="cfg-alarm-block">
+                              <div className="cfg-alarm-top-row">
+                                <label className="cfg-alarm-check-label">
+                                  <input type="checkbox" defaultChecked /> {a.label}
+                                </label>
+                                <div className="cfg-unit-row">
+                                  <input className="cfg-input cfg-input-sm" type="number" value={configVals[a.key] ?? ''} onChange={e => setConfigVals(v => ({...v, [a.key]: e.target.value}))} />
+                                  <span className="cfg-unit-tag">{a.unit}</span>
+                                </div>
+                              </div>
+                              <div className="cfg-alarm-opts">
+                                <label><input type="radio" name={a.rid} defaultChecked /> All Recipients at Once</label>
+                                <label><input type="radio" name={a.rid} /> Single Recipient at a Time</label>
+                              </div>
+                              <div className="cfg-alarm-delay-row">
+                                <label className="cfg-delay-check"><input type="checkbox" /> Delay First Message</label>
+                                <span className="cfg-delay-label">Delay between messages</span>
+                                <input className="cfg-input cfg-input-xs" type="number" defaultValue="0" />
+                                <span className="cfg-unit-tag">Seconds</span>
+                              </div>
+                            </div>
+                          ))}
                         </div>
-                        <div className="cfg-col">
-                          <div className="cfg-col-title">Sensor Settings</div>
-                          {cfgField('sensor', 'Sensor Type', 'text', ['Radar (0-5V)', 'Pressure Transducer', 'Ultrasonic', 'Float Switch'])}
-                          <div className="cfg-checkrow"><input type="checkbox" id="cfg-high-en" defaultChecked /><label htmlFor="cfg-high-en">High alarm enabled</label></div>
-                          <div className="cfg-checkrow"><input type="checkbox" id="cfg-low-en" defaultChecked /><label htmlFor="cfg-low-en">Low alarm enabled</label></div>
-                          <div className="cfg-checkrow"><input type="checkbox" id="cfg-to-en" defaultChecked /><label htmlFor="cfg-to-en">Timeout alarm enabled</label></div>
+                        <div className="cfg-section-card">
+                          <div className="cfg-section-label">Sensor Configuration</div>
+                          <div className="cfg-field-label">— Level Offset:</div>
+                          <div className="cfg-unit-row" style={{marginTop:6}}>
+                            <input className="cfg-input cfg-input-sm" type="number" value={configVals.offset ?? ''} onChange={e => setConfigVals(v => ({...v, offset: e.target.value}))} />
+                            <span className="cfg-unit-tag">Feet</span>
+                          </div>
                         </div>
                       </div>
-                      <div className="config-actions">
-                        <button type="button" className="btn-cfg-save">Save Configuration</button>
-                        <button type="button" className="btn-cfg-cancel" onClick={() => setConfigOpen(false)}>Cancel</button>
+                      <div className="config-actions cfg-footer">
+                        <button type="button" className="btn-cfg-save">✓ Save Changes</button>
+                        <button type="button" className="btn-cfg-cancel" onClick={() => setConfigOpen(false)}>⊘ Cancel</button>
                       </div>
                     </div>
                   )}
                 </div>
-                <button type="button" className={`icon-btn${cameraOpen ? ' icon-btn-active' : ''}`} title="Camera Snapshot" onClick={() => setCameraOpen(o => !o)}>📷</button>
                 <button type="button" className="icon-btn" title="Download Data">⬇</button>
                 <button type="button" className="icon-btn" title="Export Chart Image">🖼</button>
                 <button type="button" className="close-x" onClick={closeTank} aria-label="Close">×</button>
               </div>
             </div>
-
-            {/* Camera Panel */}
-            {cameraOpen && (
-              <div className="camera-panel">
-                <div className="camera-panel-header">
-                  <span className="config-panel-title">Camera Snapshot — {selectedTank.name}</span>
-                  <button type="button" className="close-x" style={{fontSize:16}} onClick={() => setCameraOpen(false)}>×</button>
-                </div>
-                <div className="camera-placeholder">
-                  <div className="camera-icon">📷</div>
-                  <p>Camera snapshot for <strong>{selectedTank.name}</strong></p>
-                  <p className="camera-sub">Last image: Nov 29, 2026 · 10:12 AM</p>
-                  <button type="button" className="btn-cfg-save" style={{marginTop:12}}>Request New Snapshot</button>
-                </div>
-              </div>
-            )}
 
             {/* Hero Section: Gauge + KPI Stats + Tank Graphic */}
             <div className="hero-section">
