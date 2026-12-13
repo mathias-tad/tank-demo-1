@@ -256,78 +256,32 @@ export default function App() {
               </div>
             </div>
 
-            {/* Hero Section: Gauge + KPI Stats + Tank Graphic */}
-            <div className="hero-section">
-              <div className="hero-gauge">
-                <LevelGauge tank={selectedTank} />
-                <div className="gauge-label-row">
-                  <span className="gauge-ht">{selectedTank.height} ft capacity</span>
-                  <span className="gauge-vol">{(selectedTank.gallons / 1000).toFixed(0)}K gal</span>
+            {/* Primary Focus: Water Level Graph (Left 68%) + Diego Artwork Slot (Right 32%) */}
+            <div className="hero-graph-grid" style={{ display: 'grid', gap: 14, padding: '14px 18px 0' }}>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                <GraphSection tank={selectedTank} />
+                <div className="modal-status-row">
+                  <button type="button" className="act-btn-refresh" onClick={handleRefresh}>↺ Refresh</button>
+                  <span className="modal-update">Last Update: {lastRefresh}</span>
                 </div>
               </div>
-
-              <div className="hero-kpi">
-                <div className="kpi-title">Tank Status</div>
-                <div className="kpi-item">
-                  <span className="kpi-val">{selectedTank.level} ft</span>
-                  <span className="kpi-lbl">current level</span>
-                </div>
-                <div className="kpi-item">
-                  <span className="kpi-val">{selectedTank.gpf && selectedTank.level ? Math.round(selectedTank.gpf * selectedTank.level).toLocaleString() : '—'}</span>
-                  <span className="kpi-lbl">curr. gallons</span>
-                </div>
-                <div className="kpi-item">
-                  <span className="kpi-val">{selectedTank.voltage} V</span>
-                  <span className="kpi-lbl">battery</span>
-                </div>
-                <div className="kpi-item">
-                  <span className="kpi-val">{selectedTank.uptime}%</span>
-                  <span className="kpi-lbl">uptime</span>
-                </div>
-                <div className="kpi-item">
-                  <span className="kpi-val">{selectedTank.rssi} dBm</span>
-                  <span className="kpi-lbl">RSSI</span>
-                </div>
-                <div className="kpi-item">
-                  <span className="kpi-val">{selectedTank.rssi >= -60 ? 'Strong' : selectedTank.rssi >= -75 ? 'Good' : 'Weak'}</span>
-                  <span className="kpi-lbl">signal quality</span>
-                </div>
-              </div>
-
-              <div className="hero-graphic">
-                <TankGraphic tank={selectedTank} />
-              </div>
+              <TankGraphic tank={selectedTank} />
             </div>
 
-            {/* Charts Section */}
-            <div className="modal-main-charts">
-              <GraphSection tank={selectedTank} />
-              <PumpCharts />
-              <div className="modal-status-row">
-                <button type="button" className="act-btn-refresh" onClick={handleRefresh}>↺ Refresh</button>
-                <span className="modal-update">Updated {lastRefresh}</span>
-              </div>
-            </div>
-
-            {/* Bottom Cards */}
+            {/* SOW Bottom 3 Cards (All Visible & Printable) */}
             <div className="modal-bottom">
               <CommStats tank={selectedTank} />
               <CycleDiagnostics tank={selectedTank} />
               <AlarmHistory tank={selectedTank} />
             </div>
 
-            {/* Events Log */}
-            <div className="events-section-wrap">
-              <EventsLog />
-            </div>
-
-            {/* Footer */}
+            {/* Original #modal-tank-detail Footer */}
             <div className="modal-footer">
-              <img src="/images/logo.png" alt="EEMACS" className="footer-logo" onError={(e) => { e.currentTarget.style.display = 'none' }} />
-              <div className="eemacs-status">
-                <span className="eemacs-dot" />
-                <span className="eemacs-line">{EEMACS_LATEST}</span>
-                <span className="eemacs-sync">{EEMACS_SYNC}</span>
+              <img src="/images/logo-double.png" alt="Extreme Endeavors" className="footer-logo" onError={(e) => { e.currentTarget.style.display = 'none' }} />
+              <div className="eemacs-status" style={{ flexDirection: 'column', alignItems: 'flex-start', gap: 2 }}>
+                <strong style={{ fontSize: 11, textTransform: 'uppercase', letterSpacing: '0.04em' }}>Eemacs Messages</strong>
+                <span className="eemacs-line">11/29/2026, 1:42:30 AM Stopped Filling {selectedTank.name} because {selectedTank.name} Level is above {(selectedTank.height * 0.85).toFixed(2)}</span>
+                <span className="eemacs-sync">11/28/2026, 11:41:00 PM Started Filling {selectedTank.name} because {selectedTank.name} Level is below {(selectedTank.height * 0.65).toFixed(2)}</span>
               </div>
               <button type="button" className="btn-footer-close" onClick={closeTank}>Close</button>
             </div>
