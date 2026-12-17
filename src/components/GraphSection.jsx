@@ -9,13 +9,26 @@ const RIDGE_PALETTE = [
 
 function domainData(domain) {
   if (domain === '1D') return { data: tankLevelData.slice(-24), label: 'Last 24 Hours' }
+  if (domain === '3D') return { data: tankLevelData.slice(-72), label: 'Last 3 Days' }
   if (domain === '7D') return { data: tankLevelData, label: 'Last 7 Days' }
   return { data: tankLevelData, label: 'Last 30 Days' }
 }
 
 export default function GraphSection({ tank }) {
-  const [domain, setDomain] = useState('7D')
+  const [mode, setMode] = useState('level') // 'level' | 'ridge'
+  const [domain, setDomain] = useState(() => localStorage.getItem('ee_saved_duration') || '7D')
+  const [promptDuration, setPromptDuration] = useState(null)
   const { data: displayData, label } = useMemo(() => domainData(domain), [domain])
+
+  const handleSelectDuration = (d) => {
+    setDomain(d)
+    setPromptDuration(d)
+  }
+
+  const saveDuration = () => {
+    if (promptDuration) localStorage.setItem('ee_saved_duration', promptDuration)
+    setPromptDuration(null)
+  }
 
   const trendOption = useMemo(() => ({
     backgroundColor: 'transparent',
@@ -130,30 +143,38 @@ export default function GraphSection({ tank }) {
   return (
     <div className="graph-section">
       <div className="graph-card">
-        <div className="graph-card-header">
-          <span className="graph-card-title">Level Trend — {label}</span>
-          <div className="domain-toggle">
-            {['1D','7D','30D'].map(d => (
-              <button key={d} type="button" className={`domain-btn${domain === d ? ' active' : ''}`} onClick={() => setDomain(d)}>{d}</button>
-            ))}
+        <div className="graph-card-header" style={{ flexWrap: 'wrap', gap: 8 }}>
+          <span className="graph-card-title">
+            {mode === 'level' ? `Water Level — ${label}` : 'Daily Fill Cycle Ridgeline (7-Day)'}
+          </span>
+          <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+            <div className="domain-toggle">
+              <button type="button" className={`domain-btn${mode === 'level' ? ' active' : ''}`} onClick={() => setMode('level')}>Level Graph</button>
+              <button type="button" className={`domain-btn${mode === 'ridge' ? ' active' : ''}`} onClick={() => setMode('ridge')}>Ridgeline</button>
+            </div>
+            {mode === 'level' && (
+              <div className="domain-toggle">
+                {['1D', '3D', '7D', '30D'].map(d => (
+                  <button key={d} type="button" className={`domain-btn${domain === d ? ' active' : ''}`} onClick={() => handleSelectDuration(d)}>{d}</button>
+                ))}
+              </div>
+            )}
           </div>
         </div>
-        <ReactECharts option={trendOption} notMerge style={{ height: '180px' }} />
-      </div>
-
-      <div className="graph-card" style={{ marginTop: 10 }}>
-        <div className="graph-card-header">
-          <span className="graph-card-title">7-Day Daily Patterns</span>
-          <span className="graph-card-sub">Hourly overlay — each line = 1 day</span>
-        </div>
-        <ReactECharts option={ridgeOption} style={{ height: '130px' }} />
-      </div>
-
-      <div className="graph-card" style={{ marginTop: 10 }}>
-        <div className="graph-card-header">
-          <span className="graph-card-title">Alarm Counts — 14 Days</span>
-        </div>
-        <ReactECharts option={alarmOption} style={{ height: '100px' }} />
+        {promptDuration && (
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, padding: '6px 12px', margin: '8px 0', borderRadius: 8, background: '#eff6ff', border: '1px solid #bfdbfe', fontSize: 12, color: '#1e3a8a' }}>
+            <span>Set <strong>{promptDuration}</strong> duration for the next time you open the program?</span>
+            <div style={{ display: 'flex', gap: 6 }}>
+              <button type="button" onClick={saveDuration} style={{ background: '#0284c7', color: '#fff', border: 'none', borderRadius: 6, padding: '3px 10px', fontSize: 11, fontWeight: 700, cursor: 'pointer' }}>Yes</button>
+              <button type="button" onClick={() => setPromptDuration(null)} style={{ background: '#fff', color: '#475569', border: '1px solid #cbd5e1', borderRadius: 6, padding: '3px 9px', fontSize: 11, cursor: 'pointer' }}>No</button>
+            </div>
+          </div>
+        )}
+        <ReactECharts
+          option={mode === 'level' ? trendOption : ridgeOption}
+          notMerge
+          style={{ height: '300px', width: '100%' }}
+        />
       </div>
     </div>
   )

@@ -153,29 +153,12 @@ export default function App() {
           <div className="modal-anim-wrap" onClick={(e) => { if (e.target === e.currentTarget) closeTank() }}>
             <div className="modal-dialog" onClick={(e) => e.stopPropagation()}>
 
-            {/* Header */}
+            {/* Header (#1: Only Tank Name + Icons on Right) */}
             <div className="modal-header">
               <div className="mh-left">
                 <h1 className="tank-name">{selectedTank.name}</h1>
-                <p className="tank-last-update">🕐 Last Update: {lastRefresh}</p>
-                <p className="tank-specs">
-                  <strong>Level:</strong> {selectedTank.level} ft &nbsp;·&nbsp;
-                  <strong>Height:</strong> {selectedTank.height} ft &nbsp;·&nbsp;
-                  <strong>Battery:</strong> {selectedTank.voltage} V
-                </p>
               </div>
               <div className="mh-right">
-                {selectedTank.activeAlarm ? (
-                  <div className="alarm-box alarm-box-warn">
-                    <span className="alarm-label">Active Alarm</span>
-                    <span className="alarm-val alarm-warn">⚠ {selectedTank.activeAlarm}</span>
-                  </div>
-                ) : (
-                  <div className="alarm-box">
-                    <span className="alarm-label">Active Alarms</span>
-                    <span className="alarm-val alarm-ok">✓ No Active Alarms</span>
-                  </div>
-                )}
                 <div ref={configRef} className="config-dropdown-wrap" style={configOpen ? { '--cfg-top': `${dropdownPos.top}px`, '--cfg-right': `${dropdownPos.right}px` } : undefined}>
                   <button ref={configBtnRef} type="button" className={`icon-btn${configOpen ? ' icon-btn-active' : ''}`} title="Configuration" onClick={() => setConfigOpen(o => !o)}>⚙</button>
                   {configOpen && (
@@ -268,11 +251,16 @@ export default function App() {
               <TankGraphic tank={selectedTank} />
             </div>
 
-            {/* SOW Bottom 3 Cards (All Visible & Printable) */}
-            <div className="modal-bottom">
-              <CommStats tank={selectedTank} />
-              <CycleDiagnostics tank={selectedTank} />
-              <AlarmHistory tank={selectedTank} />
+            {/* #4: Significant space separating easy operator view from technical details */}
+            <div style={{ marginTop: 34, paddingTop: 24, borderTop: '2px solid #cbd5e1', marginLeft: 18, marginRight: 18 }}>
+              <div style={{ fontSize: 11, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.08em', color: '#64748b', marginBottom: 12 }}>
+                Technical Telemetry &amp; Diagnostics
+              </div>
+              <div className="modal-bottom" style={{ padding: 0 }}>
+                <CommStats tank={selectedTank} />
+                <CycleDiagnostics tank={selectedTank} />
+                <AlarmHistory tank={selectedTank} />
+              </div>
             </div>
 
             {/* Original #modal-tank-detail Footer */}
