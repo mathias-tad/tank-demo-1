@@ -1,23 +1,30 @@
 import { useState, useMemo } from 'react'
 import ReactECharts from 'echarts-for-react'
-import { tankLevelData, ridgelineData, alarmData, thirtyDayDates } from '../mockData'
+import { tankLevelData, ridgelineData } from '../mockData'
 import { ACCENT } from '../theme'
 
-const RIDGE_PALETTE = [
-  '#0ea5e9','#38bdf8','#7dd3fc','#bae6fd','#0284c7','#0369a1','#075985'
+const RIDGE_COLORS = [
+  '#bae6fd', '#7dd3fc', '#38bdf8', '#0ea5e9', '#0284c7', '#0369a1', '#075985',
 ]
 
 function domainData(domain) {
   if (domain === '1D') return { data: tankLevelData.slice(-24), label: 'Last 24 Hours' }
   if (domain === '3D') return { data: tankLevelData.slice(-72), label: 'Last 3 Days' }
   if (domain === '7D') return { data: tankLevelData, label: 'Last 7 Days' }
-  return { data: tankLevelData, label: 'Last 30 Days' }
+  const ext = [...tankLevelData, ...tankLevelData, ...tankLevelData, ...tankLevelData].slice(0, 720)
+  return { data: ext, label: 'Last 30 Days' }
 }
 
 export default function GraphSection({ tank }) {
   const [mode, setMode] = useState('level') // 'level' | 'ridge'
   const [domain, setDomain] = useState(() => localStorage.getItem('ee_saved_duration') || '7D')
   const [promptDuration, setPromptDuration] = useState(null)
+
+  const height = tank?.height || 57
+  const scale = height / 57
+  const highSet = Number((height * 0.85).toFixed(1))
+  const lowSet = Number((height * 0.65).toFixed(1))
+
   const { data: displayData, label } = useMemo(() => domainData(domain), [domain])
 
   const handleSelectDuration = (d) => {
@@ -30,122 +37,154 @@ export default function GraphSection({ tank }) {
     setPromptDuration(null)
   }
 
-  const trendOption = useMemo(() => ({
-    backgroundColor: 'transparent',
-    grid: { left: 54, right: 16, top: 18, bottom: 32 },
-    tooltip: {
-      trigger: 'axis',
-      backgroundColor: '#fff',
-      borderColor: '#e2e8f0',
-      textStyle: { color: '#1e293b', fontSize: 12 }
-    },
-    xAxis: {
-      type: 'category',
-      data: displayData.map(d => d.time),
-      boundaryGap: false,
-      axisLabel: { color: '#94a3b8', fontSize: 10, interval: 'auto', formatter: v => v.split(' ')[0] },
-      axisLine: { lineStyle: { color: '#e2e8f0' } },
-      axisTick: { show: false },
-      splitLine: { show: false }
-    },
-    yAxis: {
-      type: 'value',
-      min: 0,
-      max: tank.height + 2,
-      axisLabel: { color: '#94a3b8', fontSize: 10, formatter: '{value} ft' },
-      axisLine: { show: false },
-      axisTick: { show: false },
-      splitLine: { lineStyle: { color: '#f1f5f9', type: 'dashed' } }
-    },
-    series: [{
-      type: 'line',
-      data: displayData.map(d => d.value),
-      smooth: 0.35,
-      symbol: 'none',
-      lineStyle: { color: ACCENT, width: 2.5 },
-      areaStyle: {
-        color: {
-          type: 'linear', x: 0, y: 0, x2: 0, y2: 1,
-          colorStops: [{ offset: 0, color: ACCENT + '40' }, { offset: 1, color: ACCENT + '00' }]
-        }
+  const trendOption = useMemo(() => {
+    const scaledValues = displayData.map((d) => Number((d.value * scale).toFixed(2)))
+    return {
+      backgroundColor: 'transparent',
+      grid: { left: 54, right: 18, top: 26, bottom: 32 },
+      tooltip: {
+        trigger: 'axis',
+        backgroundColor: '#fff',
+        borderColor: ACCENT,
+        borderWidth: 1,
+        textStyle: { color: '#0f172a', fontSize: 12 },
+        formatter: (params) => {
+          const p = params?.[0]
+          if (!p) return ''
+          return `<div><strong>${p.axisValue}</strong><br/>Level: <strong style="color:${ACCENT}">${p.value} ft</strong></div>`
+        },
       },
-      markLine: {
-        silent: true,
+      xAxis: {
+        type: 'category',
+        data: displayData.map((d) => d.time),
+        boundaryGap: false,
+        axisLabel: { color: '#64748b', fontSize: 10, interval: Math.max(1, Math.floor(displayData.length / 7)), formatter: (v) => v.split(' ')[0] },
+        axisLine: { lineStyle: { color: '#cbd5e1' } },
+        axisTick: { show: false },
+        splitLine: { show: true, lineStyle: { color: '#f1f5f9', type: 'dashed' } },
+      },
+      yAxis: {
+        type: 'value',
+        min: 0,
+        max: Math.ceil(height * 1.05),
+        axisLabel: { color: '#64748b', fontSize: 10, formatter: '{value} ft' },
+        axisLine: { show: false },
+        axisTick: { show: false },
+        splitLine: { lineStyle: { color: '#e2e8f0', type: 'dashed' } },
+      },
+      series: [{
+        name: 'Water Level',
+        type: 'line',
+        data: scaledValues,
+        smooth: 0.25,
         symbol: 'none',
-        lineStyle: { color: '#f59e0b', type: 'dashed', width: 1.5 },
-        label: { fontSize: 10, color: '#f59e0b', formatter: `Fill Stop ${(tank.height * 0.85).toFixed(1)} ft` },
-        data: [{ yAxis: tank.height * 0.85 }]
-      }
-    }]
-  }), [displayData, tank])
+        lineStyle: { color: ACCENT, width: 2.6 },
+        areaStyle: {
+          color: {
+            type: 'linear', x: 0, y: 0, x2: 0, y2: 1,
+            colorStops: [
+              { offset: 0, color: 'rgba(2, 132, 199, 0.36)' },
+              { offset: 1, color: 'rgba(2, 132, 199, 0.03)' },
+            ],
+          },
+        },
+        markArea: {
+          silent: true,
+          itemStyle: { color: 'rgba(56, 189, 248, 0.10)' },
+          data: [[{ yAxis: lowSet }, { yAxis: highSet }]],
+        },
+        markPoint: {
+          symbolSize: 38,
+          label: { fontSize: 9, color: '#fff', formatter: '{c}' },
+          itemStyle: { color: '#0369a1' },
+          data: [
+            { type: 'max', name: 'Peak' },
+            { type: 'min', name: 'Low' },
+          ],
+        },
+        markLine: {
+          silent: true,
+          symbol: 'none',
+          label: { fontSize: 10, position: 'insideEndTop' },
+          data: [
+            { yAxis: highSet, lineStyle: { color: '#0284c7', type: 'dashed', width: 1.4 }, label: { color: '#0369a1', formatter: `Stop Fill ${highSet} ft` } },
+            { yAxis: lowSet, lineStyle: { color: '#f59e0b', type: 'dashed', width: 1.4 }, label: { color: '#b45309', formatter: `Start Fill ${lowSet} ft` } },
+          ],
+        },
+      }],
+    }
+  }, [displayData, height, scale, highSet, lowSet])
 
-  const ridgeOption = useMemo(() => ({
-    backgroundColor: 'transparent',
-    grid: { left: 54, right: 16, top: 12, bottom: 28 },
-    tooltip: {
-      trigger: 'axis',
-      backgroundColor: '#fff',
-      borderColor: '#e2e8f0',
-      textStyle: { color: '#1e293b', fontSize: 11 }
-    },
-    xAxis: {
-      type: 'category',
-      data: Array.from({ length: 24 }, (_, i) => `${String(i).padStart(2,'0')}:00`),
-      boundaryGap: false,
-      axisLabel: { color: '#94a3b8', fontSize: 9, interval: 3 },
-      axisLine: { lineStyle: { color: '#e2e8f0' } },
-      axisTick: { show: false }
-    },
-    yAxis: {
-      type: 'value',
-      axisLabel: { color: '#94a3b8', fontSize: 9, formatter: '{value}' },
-      axisLine: { show: false },
-      axisTick: { show: false },
-      splitLine: { lineStyle: { color: '#f1f5f9' } }
-    },
-    series: ridgelineData.slice(0, 7).map((dayObj, i) => ({
-      type: 'line',
-      name: dayObj.date,
-      data: dayObj.values,
-      smooth: 0.38,
-      symbol: 'none',
-      lineStyle: { width: 1.5, color: RIDGE_PALETTE[i], opacity: 0.8 }
-    }))
-  }), [])
-
-  const alarmOption = useMemo(() => ({
-    backgroundColor: 'transparent',
-    grid: { left: 32, right: 8, top: 8, bottom: 28 },
-    xAxis: {
-      type: 'category',
-      data: thirtyDayDates.slice(-14),
-      axisLabel: { color: '#94a3b8', fontSize: 9, interval: 3 },
-      axisLine: { lineStyle: { color: '#e2e8f0' } },
-      axisTick: { show: false }
-    },
-    yAxis: {
-      type: 'value',
-      axisLabel: { color: '#94a3b8', fontSize: 9 },
-      axisLine: { show: false },
-      axisTick: { show: false },
-      splitLine: { lineStyle: { color: '#f1f5f9' } }
-    },
-    series: [{
-      type: 'bar',
-      data: alarmData.slice(-14).map(v => ({
-        value: v,
-        itemStyle: { color: v > 3 ? '#ef4444' : v > 1 ? '#f59e0b' : ACCENT, borderRadius: [3,3,0,0] }
-      })),
-      barMaxWidth: 20
-    }]
-  }), [])
+  const ridgeOption = useMemo(() => {
+    const days = ridgelineData.slice(-17)
+    const total = days.length
+    return {
+      backgroundColor: 'transparent',
+      grid: { left: 72, right: 18, top: 14, bottom: 28 },
+      tooltip: {
+        trigger: 'item',
+        backgroundColor: '#fff',
+        borderColor: ACCENT,
+        borderWidth: 1,
+        textStyle: { color: '#0f172a', fontSize: 11 },
+        formatter: (p) => {
+          const [hr, , rawFt, date] = p.data
+          return `<div><strong>${date} @ ${String(hr).padStart(2, '0')}:00</strong><br/>Level: <strong style="color:${ACCENT}">${Number(rawFt * scale).toFixed(1)} ft</strong></div>`
+        },
+      },
+      xAxis: {
+        type: 'category',
+        data: Array.from({ length: 24 }, (_, i) => `${String(i).padStart(2, '0')}:00`),
+        boundaryGap: false,
+        axisLabel: { color: '#64748b', fontSize: 9, interval: 3 },
+        axisLine: { lineStyle: { color: '#cbd5e1' } },
+        axisTick: { show: false },
+      },
+      yAxis: {
+        type: 'value',
+        min: 0,
+        max: total + 0.6,
+        interval: 1,
+        axisLabel: {
+          color: '#64748b',
+          fontSize: 9,
+          formatter: (val) => {
+            const idx = total - 1 - val
+            return days[idx] ? days[idx].date : ''
+          },
+        },
+        axisLine: { show: false },
+        axisTick: { show: false },
+        splitLine: { lineStyle: { color: '#f1f5f9' } },
+      },
+      series: days.map((dayObj, idx) => {
+        const yOffset = total - 1 - idx
+        const color = RIDGE_COLORS[idx % RIDGE_COLORS.length]
+        const data = dayObj.values.map((val, hr) => {
+          const norm = ((val - 35) / 17) * 1.35
+          return [hr, Number((yOffset + norm).toFixed(3)), val, dayObj.date]
+        })
+        return {
+          type: 'line',
+          name: dayObj.date,
+          z: idx + 2,
+          encode: { x: 0, y: 1 },
+          data,
+          smooth: 0.38,
+          symbol: 'none',
+          lineStyle: { width: idx === total - 1 ? 2 : 1.3, color },
+          areaStyle: { color, opacity: 0.55 },
+        }
+      }),
+    }
+  }, [scale])
 
   return (
     <div className="graph-section">
       <div className="graph-card">
         <div className="graph-card-header" style={{ flexWrap: 'wrap', gap: 8 }}>
           <span className="graph-card-title">
-            {mode === 'level' ? `Water Level — ${label}` : 'Daily Fill Cycle Ridgeline (7-Day)'}
+            {mode === 'level' ? `Water Level — ${label}` : 'Daily Fill Cycle Ridgeline (17-Day)'}
           </span>
           <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
             <div className="domain-toggle">
@@ -154,7 +193,7 @@ export default function GraphSection({ tank }) {
             </div>
             {mode === 'level' && (
               <div className="domain-toggle">
-                {['1D', '3D', '7D', '30D'].map(d => (
+                {['1D', '3D', '7D', '30D'].map((d) => (
                   <button key={d} type="button" className={`domain-btn${domain === d ? ' active' : ''}`} onClick={() => handleSelectDuration(d)}>{d}</button>
                 ))}
               </div>
@@ -171,6 +210,7 @@ export default function GraphSection({ tank }) {
           </div>
         )}
         <ReactECharts
+          key={`${mode}-${domain}-${tank?.id || 't'}`}
           option={mode === 'level' ? trendOption : ridgeOption}
           notMerge
           style={{ height: '300px', width: '100%' }}
